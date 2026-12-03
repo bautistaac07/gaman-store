@@ -320,8 +320,6 @@
       display: flex;
       flex-direction: column;
       box-shadow: 0 4px 12px rgba(0,0,0,0.03);
-      content-visibility: auto;
-      contain-intrinsic-size: auto 440px;
     }
 
     .product-card:hover {
@@ -694,7 +692,7 @@
         </p>
       </div>
       <div class="hero-image-wrapper">
-      <img id="heroImageUI" src="https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=800&q=75" alt="Colección GAMAN" width="800" height="380" loading="eager" decoding="async" fetchpriority="high">
+        <img id="heroImageUI" src="https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=800&q=80" alt="Colección GAMAN">
       </div>
     </div>
   </section>
@@ -787,7 +785,7 @@
         <button class="close-modal" onclick="closeModal('detailModal')">&times;</button>
       </div>
       <div class="detail-photo-frame">
-        <img id="detailImg" src="" alt="Foto del producto" width="600" height="760" loading="lazy" decoding="async">
+        <img id="detailImg" src="" alt="Foto del producto">
       </div>
       <div id="detailGallery" style="display: flex; gap: 8px; margin: -8px 0 16px; flex-wrap: wrap;"></div>
       <div id="detailCategory" style="font-size: 0.8rem; text-transform: uppercase; color: var(--color-brown-warm); font-weight: 700; margin-bottom: 4px;"></div>
@@ -1108,7 +1106,7 @@
     });
 
     async function loadProductsFromCloud() {
-      const { data, error } = await supabaseClient.from('products').select('id,name,category,price,sizes,description,image,images,cover_index,cover_x,cover_y,cover_zoom,image_fit').order('id');
+      const { data, error } = await supabaseClient.from('products').select('*').order('id');
       if (error) { console.error(error); return; }
       products = (data || []).map(row => {
         const images = Array.isArray(row.images) && row.images.length ? row.images : (row.image ? [row.image] : []);
@@ -1275,9 +1273,9 @@
         return matchesCat && matchesSearch;
       });
 
-      grid.innerHTML = filtered.map((p, index) => `
+      grid.innerHTML = filtered.map(p => `
         <div class="product-card">
-          <div class="product-image" onclick="openDetailModal(${p.id})"><img src="${p.image}" alt="${p.name}" width="600" height="760" loading="${index < 2 ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${index === 0 ? 'high' : 'auto'}" style="object-fit:${p.imageFit || 'contain'};object-position:${p.imageFit === 'cover' ? (p.coverX ?? 50) : 50}% ${p.imageFit === 'cover' ? (p.coverY ?? 50) : 50}%;transform:scale(${p.imageFit === 'cover' ? (p.coverZoom ?? 1) : 1});transform-origin:center;"></div>
+          <div class="product-image" onclick="openDetailModal(${p.id})"><img src="${p.image}" alt="${p.name}" style="object-fit:${p.imageFit || 'contain'};object-position:${p.imageFit === 'cover' ? (p.coverX ?? 50) : 50}% ${p.imageFit === 'cover' ? (p.coverY ?? 50) : 50}%;transform:scale(${p.imageFit === 'cover' ? (p.coverZoom ?? 1) : 1});transform-origin:center;"></div>
           <div class="product-info">
             <div class="product-category">${p.category}</div>
             <h3 class="product-title" style="cursor:pointer;" onclick="openDetailModal(${p.id})">${p.name}</h3>
@@ -1504,7 +1502,7 @@
       const tbody = document.getElementById('sellerTableBody');
       tbody.innerHTML = products.map(p => `
         <tr>
-        <td><img src="${p.image}" class="thumb-img" alt="${p.name}" width="50" height="50" loading="lazy" decoding="async" style="object-position:${p.coverX ?? 50}% ${p.coverY ?? 50}%;transform:scale(${p.coverZoom ?? 1});"></td>
+          <td><img src="${p.image}" class="thumb-img" style="object-position:${p.coverX ?? 50}% ${p.coverY ?? 50}%;transform:scale(${p.coverZoom ?? 1});"></td>
           <td><strong>${p.name}</strong></td>
           <td>${p.category}</td>
           <td>$${p.price.toLocaleString('es-AR')}</td>
@@ -1583,37 +1581,13 @@
       const urls = [];
       for (const photo of draftProductPhotos) {
         if (!photo.file) { urls.push(photo.url); continue; }
-        const optimizedFile = await optimizeProductImage(photo.file);
-        const safeName = optimizedFile.name.replace(/[^a-zA-Z0-9._-]/g, '-');
+        const safeName = photo.file.name.replace(/[^a-zA-Z0-9._-]/g, '-');
         const path = `${Date.now()}-${Math.random().toString(36).slice(2)}-${safeName}`;
-        const { error } = await supabaseClient.storage.from('gaman-product-images').upload(path, optimizedFile, { cacheControl: '31536000', upsert: false, contentType: optimizedFile.type });
+        const { error } = await supabaseClient.storage.from('gaman-product-images').upload(path, photo.file, { cacheControl: '3600', upsert: false });
         if (error) throw error;
         urls.push(supabaseClient.storage.from('gaman-product-images').getPublicUrl(path).data.publicUrl);
       }
       return urls;
-    }
-
-    async function optimizeProductImage(file) {
-      if (!file?.type?.startsWith('image/') || typeof createImageBitmap !== 'function') return file;
-      let bitmap;
-      try { bitmap = await createImageBitmap(file); }
-      catch (_) { return file; }
-      const longestSide = Math.max(bitmap.width, bitmap.height);
-      if (longestSide <= 1400 && file.size <= 450 * 1024) { bitmap.close?.(); return file; }
-      const ratio = Math.min(1, 1600 / longestSide);
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
-      canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
-      const context = canvas.getContext('2d', { alpha: true });
-      if (!context) { bitmap.close?.(); return file; }
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      bitmap.close?.();
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
-      canvas.width = 1; canvas.height = 1;
-      if (!blob || blob.size >= file.size) return file;
-      const baseName = file.name.replace(/\.[^.]+$/, '') || 'producto';
-      const extension = blob.type === 'image/webp' ? '.webp' : blob.type === 'image/jpeg' ? '.jpg' : '.png';
-      return new File([blob], `${baseName}${extension}`, { type: blob.type || 'image/webp', lastModified: Date.now() });
     }
 
     function handleFileSelect(e) {
@@ -1836,7 +1810,7 @@
         total += i.price * i.qty;
         return `
           <div class="cart-item">
-          <img src="${i.image}" alt="${i.name}" width="64" height="64" loading="lazy" decoding="async">
+            <img src="${i.image}" alt="${i.name}">
             <div style="flex: 1;">
               <h5 style="color: var(--color-espresso);">${i.name}</h5>
               <div style="font-size: 0.85rem; color: var(--color-brown-warm); font-weight: 600;">${i.price.toLocaleString('es-AR')} x ${i.qty}</div>
