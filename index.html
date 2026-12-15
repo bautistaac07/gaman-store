@@ -491,6 +491,29 @@
       color: var(--color-espresso);
     }
 
+    .seller-product-tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 0 0 14px;
+    }
+
+    .seller-product-search {
+      width: min(100%, 420px);
+      padding: 11px 14px;
+      border: 1px solid var(--color-sand);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--color-espresso);
+      font: inherit;
+    }
+
+    .seller-product-search:focus {
+      outline: 2px solid var(--color-bronze);
+      outline-offset: 2px;
+    }
+
     .thumb-img {
       width: 50px;
       height: 50px;
@@ -745,6 +768,11 @@
         <input type="text" id="sellerPhoneInput" placeholder="Ej: 5493811234567" style="flex: 1; padding: 10px; background: #fff; border: 1px solid var(--color-sand); color: var(--color-espresso); border-radius: 4px;">
         <button class="btn-primary" onclick="saveSellerPhone()">Guardar</button>
       </div>
+    </div>
+
+    <div class="seller-product-tools">
+      <input type="search" id="sellerProductSearch" class="seller-product-search" placeholder="Buscar producto por nombre o categoría..." aria-label="Buscar productos en el panel del vendedor" oninput="renderSellerPanel()">
+      <span style="color: var(--color-brown-warm); font-size: 0.9rem;">La lista se ordena alfabéticamente.</span>
     </div>
 
     <table class="seller-table">
@@ -1502,7 +1530,19 @@
 
     function renderSellerPanel() {
       const tbody = document.getElementById('sellerTableBody');
-      tbody.innerHTML = products.map(p => `
+      const searchInput = document.getElementById('sellerProductSearch');
+      const query = normalizeSellerSearch(searchInput ? searchInput.value : '');
+      const visibleProducts = products
+        .filter(p => normalizeSellerSearch(`${p.name || ''} ${p.category || ''}`).includes(query))
+        .slice()
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base', numeric: true }));
+
+      if (!visibleProducts.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--color-brown-warm); padding:24px;">No se encontraron productos.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = visibleProducts.map(p => `
         <tr>
         <td><img src="${p.image}" class="thumb-img" alt="${p.name}" width="50" height="50" loading="lazy" decoding="async" style="object-position:${p.coverX ?? 50}% ${p.coverY ?? 50}%;transform:scale(${p.coverZoom ?? 1});"></td>
           <td><strong>${p.name}</strong></td>
@@ -1514,6 +1554,10 @@
           </td>
         </tr>
       `).join('');
+    }
+
+    function normalizeSellerSearch(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
     }
 
     async function saveSellerPhone() {
