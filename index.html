@@ -189,7 +189,7 @@
       border-radius: 12px;
       overflow: hidden;
       box-shadow: 0 15px 30px rgba(58, 42, 28, 0.15);
-      background-color: #fff;
+      background-color: #f2e7d8;
     }
 
     .hero-image-wrapper img {
@@ -197,7 +197,11 @@
       height: 380px;
       object-fit: cover;
       display: block;
+      opacity: 0;
+      transition: opacity 220ms ease;
     }
+
+    .hero-image-wrapper img.is-loaded { opacity: 1; }
 
     /* Carrusel 3D de productos destacados */
     .featured-section {
@@ -717,7 +721,7 @@
         </p>
       </div>
       <div class="hero-image-wrapper">
-      <img id="heroImageUI" src="https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=800&q=75" alt="Colección GAMAN" width="800" height="380" loading="eager" decoding="async" fetchpriority="high">
+      <img id="heroImageUI" alt="Colección GAMAN" width="800" height="380" loading="eager" decoding="async" fetchpriority="high">
       </div>
     </div>
   </section>
@@ -1110,7 +1114,7 @@
       heroSubtitle: 'NUEVA COLECCIÓN 2026',
       heroTitle: 'Elegancia & Resiliencia',
       heroDesc: 'Diseño minimalista confeccionado con textiles de calidad superior. Explorá prendas atemporales pensadas para perdurar.',
-      heroImg: 'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&w=800&q=80',
+      heroImg: '',
       footerTitle: 'GAMAN',
       footerDesc: 'Indumentaria urbana contemporánea. Diseñada para resaltar la fuerza interior con simplicidad estética.',
       footerWsp: 'WhatsApp: +54 9 11 2345-6789',
@@ -1128,8 +1132,7 @@
       loadFromLocalStorage();
       applySiteContentUI();
       renderCategoriesFilter();
-      await loadProductsFromCloud();
-      await loadStoreSettingsFromCloud();
+      await Promise.all([loadProductsFromCloud(), loadStoreSettingsFromCloud()]);
       subscribeToProducts();
       subscribeToStoreSettings();
       renderCatalog();
@@ -1160,6 +1163,13 @@
         siteContent = { ...siteContent, ...(data.data.siteContent || {}) };
         categories = [...new Set(['Todos', ...(data.data.categories || categories).filter(c => c !== 'Todos')])];
         sellerPhone = data.data.sellerPhone || sellerPhone;
+      }
+      try {
+        localStorage.setItem('gaman_site_content', JSON.stringify(siteContent));
+        localStorage.setItem('gaman_categories', JSON.stringify(categories));
+        localStorage.setItem('gaman_phone', sellerPhone);
+      } catch (cacheError) {
+        console.warn('No se pudo guardar la configuración de la tienda en este dispositivo:', cacheError);
       }
       document.getElementById('sellerPhoneInput').value = sellerPhone;
       applySiteContentUI();
@@ -1217,7 +1227,21 @@
       document.getElementById('heroSubtitleUI').innerText = siteContent.heroSubtitle;
       document.getElementById('heroTitleUI').innerText = siteContent.heroTitle;
       document.getElementById('heroDescUI').innerText = siteContent.heroDesc;
-      document.getElementById('heroImageUI').src = siteContent.heroImg;
+      const heroImage = document.getElementById('heroImageUI');
+      const heroSource = String(siteContent.heroImg || '').trim();
+      if (heroSource && heroImage.dataset.currentSrc !== heroSource) {
+        heroImage.classList.remove('is-loaded');
+        heroImage.onload = () => heroImage.classList.add('is-loaded');
+        heroImage.onerror = () => heroImage.classList.remove('is-loaded');
+        heroImage.dataset.currentSrc = heroSource;
+        heroImage.src = heroSource;
+      } else if (heroSource && heroImage.complete && heroImage.naturalWidth > 0) {
+        heroImage.classList.add('is-loaded');
+      } else if (!heroSource) {
+        heroImage.removeAttribute('src');
+        delete heroImage.dataset.currentSrc;
+        heroImage.classList.remove('is-loaded');
+      }
 
       document.getElementById('footerBrandTitle').innerText = siteContent.footerTitle;
       document.getElementById('footerBrandDesc').innerText = siteContent.footerDesc;
