@@ -805,6 +805,7 @@
 
     <div class="seller-product-tools">
       <input type="search" id="sellerProductSearch" class="seller-product-search" placeholder="Buscar producto por nombre o categoría..." aria-label="Buscar productos en el panel del vendedor" oninput="renderSellerPanel()">
+      <strong id="sellerProductCount" style="color:var(--color-espresso); background:#E6D7C3; padding:10px 14px; border-radius:8px;">Productos cargados: 0</strong>
       <span style="color: var(--color-brown-warm); font-size: 0.9rem;">La lista se ordena alfabéticamente.</span>
     </div>
 
@@ -1589,6 +1590,8 @@
         .filter(p => normalizeSellerSearch(`${p.name || ''} ${p.category || ''}`).includes(query))
         .slice()
         .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es', { sensitivity: 'base', numeric: true }));
+      const countLabel = document.getElementById('sellerProductCount');
+      if (countLabel) countLabel.textContent = `Productos cargados: ${products.length}`;
 
       if (!visibleProducts.length) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--color-brown-warm); padding:24px;">No se encontraron productos.</td></tr>';
